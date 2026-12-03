@@ -2,6 +2,11 @@
 
 Une appli perso de « personal shopper » : wishlist glow-up, budget mensuel, mood board d'inspirations (captures Pinterest / Instagram) et veille d'articles réels qui correspondent à mon style.
 
+![Pour toi et wishlist](docs/lookbook-1.jpg)
+![Inspirations et quiz de style](docs/lookbook-2.jpg)
+
+*Maquettes, données fictives.*
+
 ## Fonctionnalités
 
 - **Quiz de style adaptatif** : 7 étapes ; les vignettes se régénèrent à chaque choix pour affiner (styles → looks générés en image → marques → infos pratiques). Résultat : un profil style modifiable.
