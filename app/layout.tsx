@@ -3,9 +3,9 @@ import './globals.css';
 import './extra.css';
 
 export const metadata: Metadata = {
-  title: 'Glow-up Shopper',
-  description: 'Ma wishlist glow-up, mon mood board et mon budget.',
-  appleWebApp: { capable: true, title: 'Glow-up', statusBarStyle: 'default' },
+  title: 'Lookbook AI',
+  description: 'Ma wishlist glow-up, mon mood board, mon budget et une veille d’articles par IA.',
+  appleWebApp: { capable: true, title: 'Lookbook', statusBarStyle: 'default' },
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#fff3f7', viewportFit: 'cover' };
 

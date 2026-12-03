@@ -216,8 +216,8 @@ function App() {
         <div className="wrap">
           <div className="hello">
             <div>
-              <h1>Ma wishlist glow-up</h1>
-              <p className="muted">Tes envies, tes inspis et ton budget, au même endroit.</p>
+              <h1>Lookbook AI</h1>
+              <p className="muted">Ta wishlist glow-up, tes inspis et ton budget, au même endroit.</p>
             </div>
             <Flower size={44} />
           </div>

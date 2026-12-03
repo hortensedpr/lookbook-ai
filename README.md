@@ -1,4 +1,4 @@
-# Glow-up Shopper
+# Lookbook AI
 
 Une appli perso de « personal shopper » : wishlist glow-up, budget mensuel, mood board d'inspirations (captures Pinterest / Instagram) et veille d'articles réels qui correspondent à mon style.
 

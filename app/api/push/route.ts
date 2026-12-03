@@ -9,7 +9,7 @@ export async function GET() {
 export async function POST(req: Request) {
   if ((await sessionStatus()) !== 'ok') return deny();
   const b = await req.json().catch(() => null);
-  if (b?.test) return Response.json({ sent: await notifyAll('Glow-up Shopper', 'Les notifications marchent ✿') });
+  if (b?.test) return Response.json({ sent: await notifyAll('Lookbook AI', 'Les notifications marchent ✿') });
   const sub = b?.subscription;
   if (!sub || typeof sub.endpoint !== 'string' || !/^https:\/\//.test(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth)
     return Response.json({ error: 'abonnement invalide' }, { status: 400 });

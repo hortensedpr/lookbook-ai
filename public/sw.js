@@ -1,7 +1,7 @@
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Glow-up Shopper', {
+  e.waitUntil(self.registration.showNotification(d.title || 'Lookbook AI', {
     body: d.body || '', icon: '/icon-192', badge: '/icon-192', data: { url: d.url || '/' },
   }));
 });
