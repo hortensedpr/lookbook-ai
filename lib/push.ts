@@ -23,7 +23,7 @@ export async function notifyAll(title: string, body: string, url = '/') {
   const list = (await readJson<PushSubscription[]>(SUBS)) || [];
   if (!list.length) return 0;
   const v = await getVapid();
-  setVapidDetails('https://lookbook-ai.vercel.app', v.publicKey, v.privateKey);
+  setVapidDetails('https://lookbook-ai-hortense.vercel.app', v.publicKey, v.privateKey);
   const keep: PushSubscription[] = [];
   let sent = 0;
   for (const s of list) {
