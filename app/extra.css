@@ -40,3 +40,6 @@
 .lbl { font-size: 14px; font-weight: 800; }
 .quiz-foot { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; }
 @media (prefers-reduced-motion: reduce) { .tiles, .bchips { animation: none; } }
+
+/* Demo mode banner */
+.demo-band{position:sticky;top:0;z-index:50;text-align:center;font:700 .78rem/1 'Nunito',sans-serif;letter-spacing:.02em;padding:.55rem 1rem calc(.55rem);padding-top:max(.55rem,env(safe-area-inset-top));background:#2b2340;color:#fff3f7}

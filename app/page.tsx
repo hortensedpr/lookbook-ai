@@ -13,8 +13,9 @@ const eur = (n: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', c
 const num = (v: unknown) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n >= 0 ? n : 0; };
 const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const mk = (t?: number | null) => { const d = t ? new Date(t) : new Date(); return `${d.getFullYear()}-${d.getMonth()}`; };
-const img = (id?: string | null) => (id ? `/api/img/${id}` : '');
-const safeUrl = (u?: string) => (u && /^https:\/\//.test(u) ? u : '');
+const isDemoSrc = (u: string) => u.startsWith('/demo/') || u.startsWith('blob:');
+const img = (id?: string | null) => (!id ? '' : isDemoSrc(id) ? id : `/api/img/${id}`);
+const safeUrl = (u?: string) => (u && (/^https:\/\//.test(u) || u.startsWith('/demo/')) ? u : '');
 const vintedUrl = (q: string, max?: number) =>
   `https://www.vinted.fr/catalog?search_text=${encodeURIComponent(q)}${max ? `&price_to=${Math.ceil(max)}` : ''}&order=newest_first`;
 
@@ -370,7 +371,8 @@ function StyleCard({ p, onQuiz }: { p: Profile | null; onQuiz: (m: 'full' | 'inf
 
 function Notifs({ say }: { say: (t: string) => void }) {
   const [state, setState] = useState<'idle' | 'on' | 'busy'>('idle');
-  const supported = typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const demo = typeof window !== 'undefined' && !!(window as unknown as { __demo?: boolean }).__demo;
+  const supported = !demo && typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const ios = typeof navigator !== 'undefined' && /iPhone|iPad/.test(navigator.userAgent);
   const standalone = typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches;
   useEffect(() => {
@@ -397,6 +399,7 @@ function Notifs({ say }: { say: (t: string) => void }) {
     <section className="panel notifs">
       <h3>Notifications</h3>
       {state === 'on' ? <p className="small">Activées ✿ Je te préviens le lundi quand ta sélection est prête, et quand un article de ta wishlist baisse de prix.</p>
+        : demo ? <p className="small muted">Les notifications sont désactivées dans la démo.</p>
         : ios && !standalone ? <p className="small">Sur iPhone, ajoute d&apos;abord l&apos;appli à ton écran d&apos;accueil (bouton Partager, puis « Sur l&apos;écran d&apos;accueil »), ouvre-la depuis l&apos;icône, puis reviens ici.</p>
         : !supported ? <p className="small muted">Ce navigateur ne gère pas les notifications.</p>
         : <><p className="small">Reçois un message le lundi quand ta sélection est prête, et quand un article de ta wishlist baisse de prix.</p>
