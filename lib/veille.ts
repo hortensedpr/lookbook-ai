@@ -12,6 +12,7 @@ export async function veilleAndSave(auto: boolean) {
   const fresh = await loadState(); // the user may have edited meanwhile
   fresh.recos = { at: Date.now(), resume: r.resume, picks: r.picks, auto };
   fresh.lastVeille = Date.now();
+  if (r.trends.length) fresh.trends = { at: Date.now(), tags: r.trends };
   await saveState(fresh);
   return fresh.recos;
 }

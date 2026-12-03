@@ -32,6 +32,7 @@ export async function PUT(req: Request) {
     loved: Array.isArray(body.loved) ? body.loved.slice(-100) : cur.loved,
     profile: body.profile === undefined ? cur.profile : body.profile,
     recos: body.recos === undefined ? cur.recos : body.recos,
+    taste: body.taste === undefined ? cur.taste : body.taste,
   };
   await saveState(next);
   return Response.json({ ok: true });

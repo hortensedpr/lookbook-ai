@@ -1,3 +1,4 @@
+import { COLORS, decay, EMPTY_TASTE, MATERIALS, pretty, normFeat, prior, STYLES, summary } from './taste';
 import { gateway, generateImage, generateText, isStepCount, Output } from 'ai';
 import { z } from 'zod';
 import { CATS, imageBytes, newId, type Pick, type Piece, type State } from './store';
@@ -48,7 +49,14 @@ const picksSchema = z.object({
     why: z.string().describe('Pourquoi ça lui va, en une phrase'),
     cat: z.string().describe(`Une valeur parmi : ${CATS.join(', ')}`),
     query: z.string().describe('2 à 5 mots-clés pour chercher une pièce similaire sur Vinted'),
-  })).max(8),
+    brand: z.string().describe('Marque de la pièce (ou nom de la boutique si pas de marque)'),
+    materials: z.array(z.enum(MATERIALS)).max(3).describe('Matières principales, lues dans la composition si possible'),
+    colors: z.array(z.enum(COLORS)).max(2),
+    style: z.enum(STYLES).describe('Le style le plus proche'),
+  })).max(15),
+  tendances: z.object({
+    materials: z.array(z.enum(MATERIALS)).max(3), colors: z.array(z.enum(COLORS)).max(3), styles: z.array(z.enum(STYLES)).max(2),
+  }).describe('Ce qui est tendance en ce moment pour sa tranche d\'âge, d\'après tes recherches'),
 });
 
 function monthLeft(s: State) {
@@ -60,7 +68,7 @@ function monthLeft(s: State) {
   return Math.max(0, num(s.budget) - spent);
 }
 
-export async function runVeille(s: State): Promise<{ resume: string; picks: Pick[] }> {
+export async function runVeille(s: State): Promise<{ resume: string; picks: Pick[]; trends: string[] }> {
   const left = monthLeft(s);
   const pins = [...s.pins].sort((a, b) => b.at - a.at);
   const styles = pins.map((p) => p.analysis?.style).filter(Boolean).slice(0, 10);
@@ -77,10 +85,19 @@ export async function runVeille(s: State): Promise<{ resume: string; picks: Pick
 - Tailles : haut ${pr.sizes.haut || '?'}, bas ${pr.sizes.bas || '?'}, chaussures ${pr.sizes.chaussures || '?'}
 - Ce qu'elle ne porte jamais : ${[pr.never, ...pr.avoid].filter(Boolean).join(', ') || '—'}` : '';
 
+  // What the taste memory has learnt steers the search itself (largest gain in the simulation).
+  const taste = decay(s.taste || EMPTY_TASTE);
+  const mem = summary(prior(pr, taste, s.trends?.tags || []), taste, 8);
+  const memText = taste.n || Object.keys(taste.fixed).length
+    ? `- Ce que sa mémoire de goût a appris (cherche en priorité dans ce sens) : ${mem.likes.map((x) => pretty(x.f)).join(', ') || '—'}
+- Ce qu'elle rejette (à éviter) : ${mem.dislikes.map((x) => pretty(x.f)).join(', ') || '—'}`
+    : '';
+  const never = Object.entries(taste.fixed).filter(([, v]) => v === -1).map(([f]) => pretty(f));
+
   const images = (await Promise.all(pins.slice(0, 4).map((p) => imageBytes(p.imgId)))).filter((x) => x !== null);
 
-  const text = `Tu es la personal shopper d'une femme de 24 ans qui vit près de Paris et prépare son glow-up.
-Ta mission : trouver sur le web jusqu'à 8 articles RÉELS, en vente en ce moment dans des boutiques en ligne livrant en France, qui collent à son style.
+  const text = `Tu es la personal shopper d'une femme${taste.age ? ` (tranche d'âge ${taste.age} ans)` : ''} qui vit en France et prépare son glow-up.
+Ta mission : trouver sur le web 12 à 15 articles RÉELS, en vente en ce moment dans des boutiques en ligne livrant en France, qui collent à son style.
 
 Ce que tu sais d'elle :
 ${profileText}
@@ -90,18 +107,22 @@ ${profileText}
 - Sa wishlist actuelle : ${wish.join(', ') || 'vide'}
 - Budget qui lui reste ce mois-ci : ${left} €. Propose surtout des articles à moins de ${maxPiece} €, au plus un coup de cœur un peu au-dessus.
 - À ne pas reproposer : ${avoid.join(', ') || '—'}
+${memText}
+${never.length ? `- Elle ne veut JAMAIS : ${never.join(', ')}` : ''}
 ${images.length ? `Les ${images.length} images jointes sont ses inspirations les plus récentes.` : ''}
 
 Règles :
 - Utilise l'outil de recherche (plusieurs requêtes en français, une par type de pièce). Varie les catégories (vêtements, beauté, accessoires…) et les boutiques, de la mode accessible au seconde main.
 - N'invente JAMAIS une URL ni un prix : n'utilise que des pages produit trouvées dans les résultats. Si tu n'es pas sûre du prix, mets ton meilleur relevé de la page.
-- Pas de doublon avec sa wishlist.
+- Pas de doublon avec sa wishlist. Varie les styles : pas plus de 4 pièces du même style.
+- Pour chaque pièce, indique sa marque, ses matières, ses couleurs et son style, à partir de la fiche produit.
+- Indique aussi 2 ou 3 tendances du moment pour sa tranche d'âge (matières, couleurs, styles), d'après ce que tu as lu.
 - Réponds en français.`;
 
   const { output } = await generateText({
     model: MODEL,
     tools: { recherche: gateway.tools.perplexitySearch({ country: 'FR', searchLanguageFilter: ['fr'], maxResults: 8 }) },
-    stopWhen: isStepCount(10),
+    stopWhen: isStepCount(12),
     output: Output.object({ schema: picksSchema }),
     messages: [{
       role: 'user',
@@ -114,8 +135,12 @@ Règles :
     .map((p) => ({
       id: newId(), name: p.name.slice(0, 90), shop: p.shop.slice(0, 40), price: num(p.price), url: p.url,
       why: p.why.slice(0, 200), cat: catOf(p.cat), query: p.query.slice(0, 80),
+      tags: { brand: p.brand.slice(0, 40), materials: p.materials, colors: p.colors, style: p.style },
     }));
-  return { resume: output.resume.slice(0, 300), picks };
+  const t = output.tendances;
+  const trends = [...t.materials.map((m) => `matiere:${m}`), ...t.colors.map((c) => `couleur:${c}`), ...t.styles.map((x) => `style:${x}`)]
+    .map(normFeat);
+  return { resume: output.resume.slice(0, 300), picks, trends };
 }
 
 /* ---------- style quiz ---------- */

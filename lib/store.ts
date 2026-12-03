@@ -1,3 +1,4 @@
+import type { Tags, Taste } from './taste';
 import { get, put } from '@vercel/blob';
 
 export const CATS = ['Vêtements', 'Chaussures', 'Beauté', 'Cheveux', 'Accessoires', 'Sport', 'Autre'] as const;
@@ -8,6 +9,7 @@ export type Item = {
   bought?: boolean; paid?: number | null; where?: string | null; boughtAt?: number | null;
   /** Server-owned: last price read on the shop page, and a recent drop. */
   priceNow?: number | null; priceChecked?: number; drop?: { from: number; to: number; at: number } | null;
+  tags?: Tags | null;
 };
 export type Profile = {
   liked: string[]; disliked: string[]; brands: string[];
@@ -18,11 +20,15 @@ export type Profile = {
 };
 export type Piece = { name: string; cat: string; vinted: number; neuf: number; query: string };
 export type Pin = { id: string; imgId: string; at: number; analysis?: { style: string; pieces: Piece[] } | null };
-export type Pick = { id: string; name: string; shop: string; price: number; url: string; why: string; cat: string; query: string; img?: string | null };
+export type Pick = { id: string; name: string; shop: string; price: number; url: string; why: string; cat: string; query: string; img?: string | null; tags?: Tags | null };
 export type Recos = { at: number; resume: string; picks: Pick[]; auto?: boolean };
 export type State = {
   budget: number; items: Item[]; pins: Pin[]; dismissed: string[]; loved: string[];
   recos: Recos | null; lastVeille: number; profile: Profile | null;
+  /** Taste memory, owned by the client. */
+  taste?: Taste | null;
+  /** Trending tags for her age bracket, written by the weekly search. */
+  trends?: { at: number; tags: string[] } | null;
 };
 
 const EMPTY: State = { budget: 150, items: [], pins: [], dismissed: [], loved: [], recos: null, lastVeille: 0, profile: null };

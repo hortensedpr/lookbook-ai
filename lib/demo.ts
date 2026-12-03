@@ -50,17 +50,23 @@ const pins: Pin[] = [
 ];
 
 const picks: Pick[] = [
-  { id: 'k1', name: 'Pull en laine camel', shop: 'Maison Lune', price: 69, url: 'https://example.com/pull', why: 'Une maille chaude dans tes couleurs, qui va avec ton trench.', cat: 'Vêtements', query: 'pull laine camel', img: D('pull') },
-  { id: 'k2', name: 'Jean droit bleu clair', shop: 'Atelier Coton', price: 59, url: 'https://example.com/jean', why: 'La base parisienne qui manque à ta wishlist.', cat: 'Vêtements', query: 'jean droit bleu clair', img: D('jean') },
-  { id: 'k3', name: 'Chemise rayée', shop: 'Petite Fabrique', price: 42, url: 'https://example.com/chemise', why: 'Un classique net, sous ton budget par pièce.', cat: 'Vêtements', query: 'chemise rayée femme', img: D('chemise') },
-  { id: 'k4', name: 'Jupe midi satinée', shop: 'Maison Lune', price: 65, url: 'https://example.com/jupe', why: 'Ta touche romantique, en version sobre.', cat: 'Vêtements', query: 'jupe midi satinée', img: D('jupe') },
-  { id: 'k5', name: 'Mini sac bandoulière', shop: 'Atelier Coton', price: 79, url: 'https://example.com/sac', why: 'Plus petit et moins cher que le sac de ta liste.', cat: 'Accessoires', query: 'mini sac bandoulière cuir', img: D('sac') },
+  { id: 'k1', name: 'Pull en laine camel', shop: 'Maison Lune', price: 69, url: 'https://example.com/pull', why: 'Une maille chaude dans tes couleurs, qui va avec ton trench.', cat: 'Vêtements', query: 'pull laine camel', img: D('pull'), tags: { brand: 'Maison Lune', materials: ['laine'], colors: ['camel'], style: 'parisien chic' } },
+  { id: 'k2', name: 'Jean droit bleu clair', shop: 'Atelier Coton', price: 59, url: 'https://example.com/jean', why: 'La base parisienne qui manque à ta wishlist.', cat: 'Vêtements', query: 'jean droit bleu clair', img: D('jean'), tags: { brand: 'Atelier Coton', materials: ['denim', 'coton'], colors: ['bleu'], style: 'classique' } },
+  { id: 'k3', name: 'Chemise rayée', shop: 'Petite Fabrique', price: 42, url: 'https://example.com/chemise', why: 'Un classique net, sous ton budget par pièce.', cat: 'Vêtements', query: 'chemise rayée femme', img: D('chemise'), tags: { brand: 'Petite Fabrique', materials: ['coton'], colors: ['blanc', 'marine'], style: 'minimaliste' } },
+  { id: 'k4', name: 'Jupe midi satinée', shop: 'Maison Lune', price: 65, url: 'https://example.com/jupe', why: 'Ta touche romantique, en version sobre.', cat: 'Vêtements', query: 'jupe midi satinée', img: D('jupe'), tags: { brand: 'Maison Lune', materials: ['satin'], colors: ['violet'], style: 'romantique' } },
+  { id: 'k5', name: 'Mini sac bandoulière', shop: 'Atelier Coton', price: 79, url: 'https://example.com/sac', why: 'Plus petit et moins cher que le sac de ta liste.', cat: 'Accessoires', query: 'mini sac bandoulière cuir', img: D('sac'), tags: { brand: 'Atelier Coton', materials: ['cuir'], colors: ['camel'], style: 'classique' } },
+  { id: 'k6', name: 'Cardigan court lavande', shop: 'Les Jolies Mailles', price: 48, url: 'https://example.com/cardigan', why: 'La douceur pastel de tes inspis.', cat: 'Vêtements', query: 'cardigan court lavande', img: D('cardigan'), tags: { brand: 'Les Jolies Mailles', materials: ['maille', 'coton'], colors: ['violet'], style: 'romantique' } },
+  { id: 'k7', name: 'Ballerines en daim', shop: 'Rue des Fleurs', price: 58, url: 'https://example.com/ballerines', why: 'Une alternative plus douce à tes ballerines rouges.', cat: 'Chaussures', query: 'ballerines daim', img: D('ballerines'), tags: { brand: 'Rue des Fleurs', materials: ['daim'], colors: ['rouge'], style: 'parisien chic' } },
+  { id: 'k8', name: 'Trench court en coton', shop: 'Studio Crème', price: 85, url: 'https://example.com/trench', why: 'Ta pièce phare, en version plus courte.', cat: 'Vêtements', query: 'trench court coton', img: D('trench'), tags: { brand: 'Studio Crème', materials: ['coton'], colors: ['beige'], style: 'parisien chic' } },
+  { id: 'k9', name: 'Veste zippée sport', shop: 'Belle Saison', price: 55, url: 'https://example.com/veste', why: 'Pour sortir un peu de tes habitudes.', cat: 'Sport', query: 'veste zippée femme', img: D('pull'), tags: { brand: 'Belle Saison', materials: ['polyester'], colors: ['gris'], style: 'sporty chic' } },
 ];
 
 const START: State = {
   budget: 150, items, pins, dismissed: [], loved: ['Pull en laine camel'],
   recos: { at: now - 2 * DAY, resume: 'Cette semaine : des basiques chauds et nets, pour compléter ton trench.', picks, auto: true },
   lastVeille: now - 2 * DAY, profile,
+  trends: { at: now - 2 * DAY, tags: ['matiere:daim', 'couleur:marron', 'style:parisien chic'] },
+  taste: { d: { 'marque:maison lune': 0.4, 'matiere:laine': 0.3 }, p: { 'marque:maison lune': 1.6, 'matiere:laine': 1.3 }, fixed: { 'matiere:polyester': -1 }, age: '25-34', gen: true, at: now - DAY, n: 7 },
 };
 
 const TILES = [

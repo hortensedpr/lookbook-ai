@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Item, Pick, Pin, Profile, State } from '@/lib/store';
 import Quiz from './quiz';
+import { AGES, decay, nevers, pretty, EMPTY_TASTE, feats, group, label, learn, MATERIALS, prior, rank, summary, type Gesture, type Taste } from '@/lib/taste';
 
 const CATS = ['Vêtements', 'Chaussures', 'Beauté', 'Cheveux', 'Accessoires', 'Sport', 'Autre'];
 const PRIO: Record<number, string> = { 1: 'Indispensable', 2: 'Envie', 3: 'Un jour' };
@@ -181,12 +182,21 @@ function App() {
   const addItem = (it: Partial<Item>) => update((d) => ({
     ...d, items: [...d.items, { id: nid(), name: 'Envie', cat: 'Autre', price: 0, prio: 2, at: Date.now(), bought: false, ...it } as Item],
   }));
+  /** Teach the taste memory from one gesture on a piece. */
+  const teach = (fs: string[], g: Gesture) => update((d) => {
+    const t = decay(d.taste || EMPTY_TASTE);
+    return { ...d, taste: learn(t, prior(d.profile, t, d.trends?.tags || []), fs, g) };
+  });
+  const setTaste = (fn: (t: Taste) => Taste) => update((d) => ({ ...d, taste: fn(decay(d.taste || EMPTY_TASTE)) }));
+  const pickFeats = (p: Pick) => feats(p.tags, p.cat, p.price);
   const takePick = (p: Pick) => {
-    addItem({ name: p.name, cat: p.cat, price: p.price, url: p.url, query: p.query, imgUrl: p.img || null });
+    teach(pickFeats(p), 'wish');
+    addItem({ name: p.name, cat: p.cat, price: p.price, url: p.url, query: p.query, imgUrl: p.img || null, tags: p.tags || null });
     update((d) => ({ ...d, recos: d.recos ? { ...d.recos, picks: d.recos.picks.filter((x) => x.id !== p.id) } : null }), true);
     say('Ajouté à ta wishlist');
   };
-  const lovePick = (p: Pick) => update((d) => ({
+  const lovePick = (p: Pick) => { teach(pickFeats(p), s?.loved.includes(p.name) ? 'unlove' : 'love'); lovePickRaw(p); };
+  const lovePickRaw = (p: Pick) => update((d) => ({
     ...d, loved: d.loved.includes(p.name) ? d.loved.filter((x) => x !== p.name) : [...d.loved, p.name],
   }));
   async function checkNow() {
@@ -198,7 +208,8 @@ function App() {
     setS(fresh); latest.current = fresh;
     say(d.checked ? `${d.read} prix lus sur ${d.checked} lien${d.checked > 1 ? 's' : ''}${d.drops ? ` · ${d.drops} en baisse !` : ''}` : 'Ajoute des liens à tes envies pour suivre leur prix.');
   }
-  const dismissPick = (p: Pick) => update((d) => ({
+  const dismissPick = (p: Pick) => { teach(pickFeats(p), 'dismiss'); dismissPickRaw(p); };
+  const dismissPickRaw = (p: Pick) => update((d) => ({
     ...d, dismissed: [...d.dismissed, p.name], recos: d.recos ? { ...d.recos, picks: d.recos.picks.filter((x) => x.id !== p.id) } : null,
   }), true);
 
@@ -246,7 +257,8 @@ function App() {
       </header>
 
       <main className="wrap">
-        {tab === 'toi' && <ForYou s={s} left={money.left} busy={vBusy} onRun={veille} onTake={takePick} onDismiss={dismissPick} onLove={lovePick} onQuiz={setQuiz} say={say} />}
+        {tab === 'toi' && <ForYou s={s} left={money.left} busy={vBusy} onRun={veille} onTake={takePick} onDismiss={dismissPick} onLove={lovePick} onQuiz={setQuiz} say={say}
+          onTeach={teach} onTaste={setTaste} />}
         {tab === 'wish' && (
           <Wish s={s} left={money.left} onCheck={checkNow} onSeenDrop={(i) => update((d) => ({ ...d, items: d.items.map((x) => (x.id === i.id ? { ...x, drop: null } : x)) }))} cat={cat} setCat={setCat} sort={sort} setSort={setSort} showDone={showDone} setShowDone={setShowDone}
             onNew={() => setEdit({ id: '', name: '', cat: 'Vêtements', price: 0, prio: 2, at: 0 })} onEdit={setEdit} onBuy={setBuy}
@@ -280,6 +292,7 @@ function App() {
         setEdit(null); say(it.id ? 'Modifiée' : 'Ajoutée à ta wishlist');
       }} />}
       {buy && <BuyDialog item={buy} onClose={() => setBuy(null)} onSave={(paid, where) => {
+        if (buy.tags) teach(feats(buy.tags, buy.cat, paid || buy.price), 'buy');
         update((d) => ({ ...d, items: d.items.map((x) => (x.id === buy.id ? { ...x, bought: true, paid, where, boughtAt: Date.now() } : x)) }));
         setBuy(null); say('Bien joué ✿ Ton budget est à jour.');
       }} />}
@@ -289,11 +302,27 @@ function App() {
 }
 
 /* ---------- Pour toi ---------- */
-function ForYou({ s, left, busy, onRun, onTake, onDismiss, onLove, onQuiz, say }: {
+/** Small seeded random generator, so the discovery slot does not change on every render. */
+const seeded = (seed: number) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+const REASONS: [string, string][] = [['marque', 'La marque'], ['matiere', 'La matière'], ['couleur', 'La couleur'], ['style', 'Le style'], ['prix', 'Le prix']];
+
+function ForYou({ s, left, busy, onRun, onTake, onDismiss, onLove, onQuiz, say, onTeach, onTaste }: {
   s: State; left: number; busy: boolean; onRun: () => void; onTake: (p: Pick) => void; onDismiss: (p: Pick) => void;
   onLove: (p: Pick) => void; onQuiz: (m: 'full' | 'infos') => void; say: (t: string) => void;
+  onTeach: (fs: string[], g: Gesture) => void; onTaste: (fn: (t: Taste) => Taste) => void;
 }) {
   const r = s.recos;
+  const taste = useMemo(() => decay(s.taste || EMPTY_TASTE), [s.taste]);
+  const trends = useMemo(() => s.trends?.tags || [], [s.trends]);
+  const pr = useMemo(() => prior(s.profile, taste, trends), [s.profile, taste, trends]);
+  const fsOf = (p: Pick) => feats(p.tags, p.cat, p.price);
+  // Ranked again after every gesture: 4 best matches + 1 discovery, with style variety.
+  const ranked = useMemo(() => (r ? rank(r.picks, fsOf, (p) => p.price, { pr, taste, trends, left, rnd: seeded(r.at + taste.n) }) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [r, pr, taste, left]);
+  const reserve = r ? r.picks.filter((p) => !fsOf(p).some((f) => nevers(taste).has(f))).length - ranked.length : 0;
+  const [refus, setRefus] = useState<{ name: string; fs: string[] } | null>(null);
+  useEffect(() => { if (!refus) return; const t = setTimeout(() => setRefus(null), 9000); return () => clearTimeout(t); }, [refus]);
   const empty = !s.pins.length && !s.items.length && !s.profile;
   return (
     <>
@@ -308,16 +337,29 @@ function ForYou({ s, left, busy, onRun, onTake, onDismiss, onLove, onQuiz, say }
         <button className="pri" onClick={onRun} disabled={busy || empty}>{busy ? 'Je cherche…' : 'Recommande-moi'}</button>
       </div>
       <StyleCard p={s.profile} onQuiz={onQuiz} />
+      <Brain s={s} pr={pr} taste={taste} onTaste={onTaste} say={say} />
       {busy && <div className="loading"><div className="dots"><i /><i /><i /></div><div>Je regarde tes inspis et je fouille les boutiques. Ça prend en général une à deux minutes.</div></div>}
       {empty ? (
         <div className="empty"><Flower size={40} /><p><b>Je ne te connais pas encore assez.</b></p><p className="muted">Fais le quiz de style juste au-dessus, ou ajoute des captures dans Inspis, puis demande-moi une sélection.</p></div>
       ) : r ? (
         <>
           {r.resume && <div className="reco-intro"><h3>Ce que j&apos;ai compris de ton style</h3><p>{r.resume}</p></div>}
-          {r.picks.length ? (
+          {refus && (
+            <div className="refus" role="status">
+              <span className="small"><b>« {refus.name} »</b> : plutôt à cause de…</span>
+              <div className="acts">
+                {REASONS.filter(([g]) => refus.fs.some((f) => group(f) === g)).map(([g, l]) => (
+                  <button key={g} className="lav" onClick={() => { onTeach(refus.fs.filter((f) => group(f) === g), 'reason'); setRefus(null); say('Noté, je retiens ça.'); }}>{l}</button>
+                ))}
+                <button className="ghost" onClick={() => setRefus(null)}>Je ne sais pas</button>
+              </div>
+            </div>
+          )}
+          {ranked.length ? (
             <div className="grid">
-              {r.picks.map((p) => (
-                <article className={`card reco ${s.loved.includes(p.name) ? 'loved' : ''}`} key={p.id}>
+              {ranked.map(({ item: p, discovery, why }) => (
+                <article className={`card reco ${s.loved.includes(p.name) ? 'loved' : ''} ${discovery ? 'disc' : ''}`} key={p.id}>
+                  {discovery && <span className="badge-disc">Découverte</span>}
                   {safeUrl(p.img || '') && <div className="ph"><img src={safeUrl(p.img || '')} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = 'none'; }} /></div>}
                   <div className="cb">
                     <span className="shop">{p.shop}</span>
@@ -325,23 +367,77 @@ function ForYou({ s, left, busy, onRun, onTake, onDismiss, onLove, onQuiz, say }
                     <span className="price">{eur(p.price)}</span>
                     <span className={`fit ${p.price <= left ? 'ok' : 'ko'}`}>{p.price <= left ? 'Rentre dans ton budget' : `Dépasse de ${eur(p.price - left)}`}</span>
                     <span className="why">{p.why}</span>
+                    {!!why.length && <span className="because small">Pourquoi cette pièce&nbsp;? {why.join(' · ')}</span>}
                     <div className="acts">
-                      {safeUrl(p.url) && <a href={safeUrl(p.url)} target="_blank" rel="noopener noreferrer">Voir</a>}
+                      {safeUrl(p.url) && <a href={safeUrl(p.url)} target="_blank" rel="noopener noreferrer" onClick={() => onTeach(fsOf(p), 'click')}>Voir</a>}
                       <a href={vintedUrl(p.query, p.price)} target="_blank" rel="noopener noreferrer">Sur Vinted</a>
                       <button className={s.loved.includes(p.name) ? 'pri' : 'lav'} aria-pressed={s.loved.includes(p.name)} onClick={() => onLove(p)}>{s.loved.includes(p.name) ? '♥ Adoré' : "♡ J'adore"}</button>
                       <button onClick={() => onTake(p)}>+ Wishlist</button>
-                      <button className="ghost" onClick={() => onDismiss(p)}>Pas pour moi</button>
+                      <button className="ghost" onClick={() => { onDismiss(p); if (p.tags) setRefus({ name: p.name, fs: fsOf(p) }); }}>Pas pour moi</button>
                     </div>
                   </div>
                 </article>
               ))}
             </div>
           ) : <div className="empty"><p>Tu as tout trié ! Demande une nouvelle sélection quand tu veux.</p></div>}
-          <p className="small muted" style={{ marginTop: 16 }}>« J&apos;adore » et « Pas pour moi » guident les prochaines sélections. Les prix et les stocks viennent des boutiques au moment de la recherche : vérifie sur la page avant d&apos;acheter.</p>
+          {reserve > 0 && <p className="small muted" style={{ marginTop: 12 }}>{reserve} autre{reserve > 1 ? 's' : ''} pièce{reserve > 1 ? 's' : ''} en réserve : elles arrivent quand tu tries celles-ci.</p>}
+          <p className="small muted" style={{ marginTop: 16 }}>Chaque geste (J&apos;adore, Pas pour moi, Wishlist, Voir) apprend tes goûts et reclasse la sélection aussitôt. Les prix et les stocks viennent des boutiques au moment de la recherche : vérifie sur la page avant d&apos;acheter.</p>
         </>
       ) : <div className="empty"><Flower size={40} /><p><b>Pas encore de sélection.</b></p><p className="muted">Appuie sur « Recommande-moi » : je cherche des articles réels qui collent à tes inspis et à ton budget.</p></div>}
       <Notifs say={say} />
     </>
+  );
+}
+
+/* ---------- Mon second cerveau ---------- */
+function Brain({ s, pr, taste, onTaste, say }: { s: State; pr: Record<string, number>; taste: Taste; onTaste: (fn: (t: Taste) => Taste) => void; say: (t: string) => void }) {
+  const [armed, setArmed] = useState(false);
+  const { likes, dislikes } = summary(pr, taste, 8);
+  // "Forget": the tag goes back to neutral (its explicit choice removed, its learnt weight cancelled).
+  const forget = (f: string) => onTaste((t) => {
+    const base = (pr[f] || 0) - (t.fixed[f] || 0) * 1.5;
+    const fixed = { ...t.fixed }; delete fixed[f];
+    return { ...t, d: { ...t.d, [f]: -base }, fixed };
+  });
+  const cycle = (f: string) => onTaste((t) => {
+    const cur = t.fixed[f]; const fixed = { ...t.fixed };
+    if (!cur) fixed[f] = 1; else if (cur === 1) fixed[f] = -1; else delete fixed[f];
+    return { ...t, fixed };
+  });
+  const exportData = () => {
+    const blob = new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'lookbook-ai-mes-donnees.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  const nice = pretty;
+  return (
+    <details className="reco-intro brain">
+      <summary><h3>Mon second cerveau</h3><span className="small muted">{taste.n ? `${taste.n} geste${taste.n > 1 ? 's' : ''} appris` : 'ce que j’apprends de toi'}</span></summary>
+      <p className="small">J&apos;apprends de chacun de tes gestes. Retire ce qui est faux d&apos;une touche.</p>
+      <div className="brain-row"><b className="small">Tu aimes</b>
+        <div className="tags">{likes.length ? likes.map((x) => <button key={x.f} className="chip chip-yes" onClick={() => forget(x.f)} aria-label={`Oublier ${pretty(x.f)}`}>{nice(x.f)} ✕</button>) : <span className="small muted">Pas encore assez de gestes.</span>}</div></div>
+      <div className="brain-row"><b className="small">Tu évites</b>
+        <div className="tags">{dislikes.length ? dislikes.map((x) => <button key={x.f} className="chip chip-no" onClick={() => forget(x.f)} aria-label={`Oublier ${pretty(x.f)}`}>{nice(x.f)} ✕</button>) : <span className="small muted">Rien pour l’instant.</span>}</div></div>
+      <div className="brain-row"><b className="small">Matières</b> <span className="small muted">touche : toujours, puis jamais, puis neutre</span>
+        <div className="tags">{MATERIALS.map((m) => { const f = `matiere:${label(feats({ materials: [m] }, '', 0)[0])}`; const v = taste.fixed[f]; return (
+          <button key={m} className={`chip ${v === 1 ? 'chip-yes' : v === -1 ? 'chip-no' : ''}`} aria-pressed={!!v} onClick={() => cycle(f)}>{v === 1 ? '♥ ' : v === -1 ? '✕ ' : ''}{m}</button>); })}</div></div>
+      <div className="brain-row">
+        <label className="small"><b>Tranche d&apos;âge</b> (facultatif)
+          <select value={taste.age || ''} onChange={(e) => onTaste((t) => ({ ...t, age: e.target.value || null }))}>
+            <option value="">Je préfère ne pas dire</option>{AGES.map((a) => <option key={a} value={a}>{a} ans</option>)}
+          </select>
+        </label>
+        <label className="small check"><input type="checkbox" checked={taste.gen} disabled={!taste.age} onChange={(e) => onTaste((t) => ({ ...t, gen: e.target.checked }))} /> Partir des tendances de ma génération</label>
+        <p className="small muted">Ton âge n&apos;est jamais deviné. Tes données ne sont ni partagées ni revendues.</p>
+      </div>
+      <div className="acts">
+        <button onClick={exportData}>Exporter mes données</button>
+        <button className={armed ? 'pri' : 'ghost'} onClick={() => {
+          if (!armed) { setArmed(true); setTimeout(() => setArmed(false), 4000); return; }
+          onTaste((t) => ({ ...EMPTY_TASTE, age: t.age, gen: t.gen })); setArmed(false); say('Mémoire effacée.');
+        }}>{armed ? 'Confirmer l’effacement' : 'Effacer ma mémoire'}</button>
+      </div>
+    </details>
   );
 }
 
