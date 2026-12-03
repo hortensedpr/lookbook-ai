@@ -1,11 +1,12 @@
 import { runVeille } from './ai';
 import { readPage } from './price';
 import { loadState, saveState } from './store';
+import type { Lang } from './i18n';
 
-export async function veilleAndSave(auto: boolean) {
+export async function veilleAndSave(auto: boolean, lang?: Lang) {
   const s = await loadState();
   if (!s.pins.length && !s.items.length) throw new Error('empty');
-  const r = await runVeille(s);
+  const r = await runVeille(s, lang || s.lang || 'fr');
   // Fetch each product page once to show its photo on the card.
   const pages = await Promise.all(r.picks.map((p) => readPage(p.url)));
   r.picks = r.picks.map((p, i) => ({ ...p, img: pages[i].image, price: p.price || pages[i].price || 0 }));

@@ -35,6 +35,8 @@ export type State = {
   trends?: { at: number; tags: string[] } | null;
   /** Interleaving test results (client-owned). */
   ab?: AB | null;
+  /** Interface language, also used by the weekly search when it runs alone. */
+  lang?: 'fr' | 'en';
 };
 
 const EMPTY: State = { budget: 150, items: [], pins: [], dismissed: [], loved: [], recos: null, lastVeille: 0, profile: null };

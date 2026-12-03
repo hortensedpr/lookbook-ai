@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   if (Date.now() - s.lastVeille < 6 * 24 * 3600_000) return Response.json({ skipped: true });
   try {
     const r = await veilleAndSave(true);
-    if (r.picks.length) await notifyAll('Ta sélection de la semaine ✿', `${r.picks.length} trouvailles t'attendent dans « Pour toi ».`, '/');
+    if (r.picks.length) await notifyAll(s.lang === 'en' ? 'Your picks of the week ✿' : 'Ta sélection de la semaine ✿', s.lang === 'en' ? `${r.picks.length} finds are waiting for you in “For you”.` : `${r.picks.length} trouvailles t'attendent dans « Pour toi ».`, '/');
     return Response.json({ ok: true, picks: r.picks.length });
   } catch (e) {
     console.error('cron', e);

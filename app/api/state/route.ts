@@ -34,6 +34,7 @@ export async function PUT(req: Request) {
     recos: body.recos === undefined ? cur.recos : body.recos,
     taste: body.taste === undefined ? cur.taste : body.taste,
     ab: body.ab === undefined ? cur.ab : body.ab,
+    lang: body.lang === 'en' || body.lang === 'fr' ? body.lang : cur.lang,
   };
   await saveState(next);
   return Response.json({ ok: true });

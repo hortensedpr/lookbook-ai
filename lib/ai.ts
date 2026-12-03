@@ -1,12 +1,15 @@
 import { COLORS, decay, EMPTY_TASTE, MATERIALS, pretty, normFeat, prior, STYLES, summary } from './taste';
 import { gateway, generateImage, generateText, isStepCount, Output } from 'ai';
 import { z } from 'zod';
+import type { Lang } from './i18n';
 import { CATS, imageBytes, newId, type Pick, type Piece, type State } from './store';
 
 const MODEL = process.env.AI_GATEWAY_MODEL || 'anthropic/claude-sonnet-5.5';
 const QUICK = process.env.AI_GATEWAY_QUICK_MODEL || 'anthropic/claude-haiku-5.5';
 const IMAGE = process.env.AI_GATEWAY_IMAGE_MODEL || 'bfl/flux-3-image-klein';
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : 0; };
+/** Language instruction for every text the person will read. */
+const say = (l: Lang) => (l === 'en' ? 'Write every text field in English (British spelling), addressing the person as "you". Keep shop and brand names as they are.' : 'Réponds en français.');
 const catOf = (c: unknown) => ((CATS as readonly string[]).includes(String(c)) ? String(c) : 'Autre');
 
 const pieceSchema = z.object({
@@ -20,7 +23,7 @@ const pieceSchema = z.object({
   })).max(5),
 });
 
-export async function analyzeImage(imgId: string) {
+export async function analyzeImage(imgId: string, lang: Lang = 'fr') {
   const img = await imageBytes(imgId);
   if (!img) throw new Error('image introuvable');
   const { output } = await generateText({
@@ -29,7 +32,7 @@ export async function analyzeImage(imgId: string) {
     messages: [{
       role: 'user',
       content: [
-        { type: 'text', text: "Tu es une personal shopper parisienne, pragmatique et attentive au budget. Cette image est une inspiration mode ou beauté (capture Pinterest, Instagram…) pour un glow-up. Repère jusqu'à 5 pièces ou produits visibles qu'on pourrait acheter pour recréer le look, les plus marquants d'abord. Réponds en français." },
+        { type: 'text', text: `Tu es une personal shopper parisienne, pragmatique et attentive au budget. Cette image est une inspiration mode ou beauté (capture Pinterest, Instagram…) pour un glow-up. Repère jusqu'à 5 pièces ou produits visibles qu'on pourrait acheter pour recréer le look, les plus marquants d'abord. ${say(lang)}` },
         { type: 'file', mediaType: img.type || 'image/jpeg', data: img.data },
       ],
     }],
@@ -68,7 +71,7 @@ function monthLeft(s: State) {
   return Math.max(0, num(s.budget) - spent);
 }
 
-export async function runVeille(s: State): Promise<{ resume: string; picks: Pick[]; trends: string[] }> {
+export async function runVeille(s: State, lang: Lang = s.lang || 'fr'): Promise<{ resume: string; picks: Pick[]; trends: string[] }> {
   const left = monthLeft(s);
   const pins = [...s.pins].sort((a, b) => b.at - a.at);
   const styles = pins.map((p) => p.analysis?.style).filter(Boolean).slice(0, 10);
@@ -117,7 +120,7 @@ Règles :
 - Pas de doublon avec sa wishlist. Varie les styles : pas plus de 4 pièces du même style.
 - Pour chaque pièce, indique sa marque, ses matières, ses couleurs et son style, à partir de la fiche produit.
 - Indique aussi 2 ou 3 tendances du moment pour sa tranche d'âge (matières, couleurs, styles), d'après ce que tu as lu.
-- Réponds en français.`;
+- ${say(lang)}`;
 
   const { output } = await generateText({
     model: MODEL,
@@ -146,21 +149,21 @@ Règles :
 /* ---------- style quiz ---------- */
 const tileSchema = z.object({
   tiles: z.array(z.object({
-    label: z.string().describe('2 à 4 mots, en français'),
+    label: z.string().describe('2 à 4 mots'),
     desc: z.string().describe('3 à 6 mots : pièces ou détails qui le définissent'),
     colors: z.array(z.string().describe('couleur hexadécimale #rrggbb')).length(3),
   })).length(9),
 });
 const hex = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#e6defc');
 
-export async function refineStyles(liked: string[], disliked: string[], round: number) {
+export async function refineStyles(liked: string[], disliked: string[], round: number, lang: Lang = 'fr') {
   const { output } = await generateText({
     model: QUICK,
     output: Output.object({ schema: tileSchema }),
-    prompt: `Tu animes un quiz de style pour une femme de 24 ans qui vit près de Paris et prépare son glow-up. Tour ${round} sur 4 : chaque tour doit être plus précis que le précédent.
+    prompt: `Tu animes un quiz de style pour une femme qui prépare son glow-up. Tour ${round} sur 4 : chaque tour doit être plus précis que le précédent.
 Elle aime : ${liked.join(' | ') || 'rien encore'}
 Elle n'aime pas : ${disliked.join(' | ') || 'rien encore'}
-Propose 9 nouvelles vignettes qui affinent ses goûts : des déclinaisons concrètes de ce qu'elle aime (silhouettes, pièces signatures, matières, ambiances), plus 1 ou 2 pistes voisines pour vérifier. Jamais de doublon avec les libellés ci-dessus. Pour chaque vignette, donne une palette de 3 couleurs qui l'évoque.`,
+Propose 9 nouvelles vignettes qui affinent ses goûts : des déclinaisons concrètes de ce qu'elle aime (silhouettes, pièces signatures, matières, ambiances), plus 1 ou 2 pistes voisines pour vérifier. Jamais de doublon avec les libellés ci-dessus. Pour chaque vignette, donne une palette de 3 couleurs qui l'évoque. ${say(lang)}`,
   });
   return output.tiles.map((t) => ({ label: t.label.slice(0, 40), desc: t.desc.slice(0, 60), colors: t.colors.map(hex) }));
 }
@@ -173,12 +176,12 @@ const looksSchema = z.object({
   })).length(6),
 });
 
-export async function finalLooks(liked: string[], disliked: string[]) {
+export async function finalLooks(liked: string[], disliked: string[], lang: Lang = 'fr') {
   const { output } = await generateText({
     model: QUICK,
     output: Output.object({ schema: looksSchema }),
     prompt: `Quiz de style, dernier tour. Elle aime : ${liked.join(' | ')}. Elle n'aime pas : ${disliked.join(' | ') || '—'}.
-Imagine 6 tenues complètes et portables au quotidien qui synthétisent ses goûts, chacune un peu différente (une plus habillée, une plus décontractée, une avec une touche audacieuse…).`,
+Imagine 6 tenues complètes et portables au quotidien qui synthétisent ses goûts, chacune un peu différente (une plus habillée, une plus décontractée, une avec une touche audacieuse…). ${say(lang)} (le champ prompt reste en anglais).`,
   });
   const images = await Promise.all(output.looks.map(async (l) => {
     try {
@@ -203,14 +206,14 @@ Propose 12 autres marques de mode ou de beauté vendues en France (en ligne ou e
 const summarySchema = z.object({
   resume: z.string().describe('2 phrases maximum, en la tutoyant, qui décrivent son style'),
   keywords: z.array(z.string()).max(8),
-  colors: z.array(z.string().describe('nom de couleur en français')).max(6),
+  colors: z.array(z.string().describe('nom de couleur')).max(6),
   avoid: z.array(z.string()).max(6).describe('ce qu\'il ne faut pas lui proposer'),
 });
-export async function summarizeProfile(p: { liked: string[]; disliked: string[]; brands: string[]; never: string }) {
+export async function summarizeProfile(p: { liked: string[]; disliked: string[]; brands: string[]; never: string }, lang: Lang = 'fr') {
   const { output } = await generateText({
     model: QUICK,
     output: Output.object({ schema: summarySchema }),
-    prompt: `Résume le profil style issu de ce quiz, en français.
+    prompt: `Résume le profil style issu de ce quiz. ${say(lang)}
 Aime : ${p.liked.join(' | ')}
 N'aime pas : ${p.disliked.join(' | ') || '—'}
 Marques préférées : ${p.brands.join(', ') || '—'}

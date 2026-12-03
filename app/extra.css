@@ -73,3 +73,12 @@
 .ab { background: rgba(255,255,255,.55); border-radius: 18px; padding: 12px 14px; }
 .abbar { height: 10px; border-radius: 99px; background: var(--lav); overflow: hidden; }
 .abbar i { display: block; height: 100%; background: var(--deep); }
+
+/* language switch */
+.langsw { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--card); }
+.langsw button { min-height: 36px; min-width: 44px; padding: 0 10px; font-size: 13px; letter-spacing: .04em; background: transparent; }
+.langsw button[aria-pressed='true'] { background: var(--rose); color: var(--deep); }
+.langsw button:focus-visible { outline: 2px solid var(--rose2); outline-offset: 2px; }
+.hello-r { display: flex; align-items: center; gap: 10px; flex: none; }
+.gate > .langsw { position: absolute; top: 16px; right: 16px; }
+.gate { position: relative; }

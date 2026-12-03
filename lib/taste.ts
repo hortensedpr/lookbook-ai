@@ -4,6 +4,7 @@
  * Bayesian logistic regression from every gesture. Runs on the phone and on the server.
  */
 import type { Profile } from './store';
+import { enOf, t, tw } from './i18n';
 
 export const MATERIALS = ['coton', 'lin', 'laine', 'cachemire', 'soie', 'viscose', 'polyester', 'cuir', 'daim', 'denim', 'satin', 'maille', 'velours', 'synthétique'] as const;
 export const COLORS = ['noir', 'blanc', 'crème', 'beige', 'camel', 'marron', 'gris', 'marine', 'bleu', 'vert', 'rouge', 'rose', 'violet', 'jaune', 'orange', 'doré', 'argenté', 'multicolore'] as const;
@@ -51,16 +52,20 @@ export function prior(profile: Profile | null, taste: Taste, trends: string[] = 
     const words = (xs: string[]) => norm(xs.join(' '));
     const likedTxt = words([...profile.liked, ...profile.keywords, ...profile.colors]);
     const avoidTxt = words([...profile.disliked, ...profile.avoid, profile.never]);
+    // French or English profile words (the quiz follows the interface language)
+    const keys = (w: string, len: number) => [...new Set([norm(w), norm(enOf(w))].map((x) => x.split(' ')[0].slice(0, len)))];
+    const has = (txt: string, ks: string[]) => ks.some((k) => new RegExp(`\\b${k}`).test(txt));
     for (const s of STYLES) {
-      const k = norm(s).split(' ')[0].slice(0, 6);
-      if (likedTxt.includes(k)) add(`style:${norm(s)}`, 0.5);
-      if (avoidTxt.includes(k)) add(`style:${norm(s)}`, -0.6);
+      const k = keys(s, 6);
+      if (has(likedTxt, k)) add(`style:${norm(s)}`, 0.5);
+      if (has(avoidTxt, k)) add(`style:${norm(s)}`, -0.6);
     }
     for (const c of COLORS) {
-      if (likedTxt.includes(norm(c))) add(`couleur:${norm(c)}`, 0.4);
-      if (avoidTxt.includes(norm(c))) add(`couleur:${norm(c)}`, -0.6);
+      const k = keys(c, 20);
+      if (has(likedTxt, k)) add(`couleur:${norm(c)}`, 0.4);
+      if (has(avoidTxt, k)) add(`couleur:${norm(c)}`, -0.6);
     }
-    for (const m of MATERIALS) if (avoidTxt.includes(norm(m))) add(`matiere:${norm(m)}`, -0.8);
+    for (const m of MATERIALS) if (has(avoidTxt, keys(m, 20))) add(`matiere:${norm(m)}`, -0.8);
   }
   if (taste.gen && taste.age) for (const t of trends) add(t, 0.3);
   for (const [f, v] of Object.entries(taste.fixed)) add(f, v * 1.5);
@@ -119,9 +124,9 @@ export function rank<T>(items: T[], fsOf: (x: T) => string[], priceOf: (x: T) =>
     const tr = fs.filter((f) => trend.has(f) && weight(pr, taste, f) >= 0).length;
     const fit = priceOf(x) <= left ? 1 : 0;
     const score = parts.reduce((a, c) => a + c.v, 0) + 0.15 * Math.min(tr, 2) + 0.1 * fit;
-    const why = [...new Set(parts.filter((c) => c.v > 0.15).sort((a, b) => b.v - a.v).map((c) => (trend.has(c.f) && c.v - (taste.gen && taste.age ? 0.3 : 0) <= 0.15 ? 'tendance du moment' : reason(c.f))))].slice(0, 2);
-    if (why.length < 2 && tr && !why.includes('tendance du moment')) why.push('tendance du moment');
-    if (why.length < 2 && fit) why.push('dans ton budget');
+    const why = [...new Set(parts.filter((c) => c.v > 0.15).sort((a, b) => b.v - a.v).map((c) => (trend.has(c.f) && c.v - (taste.gen && taste.age ? 0.3 : 0) <= 0.15 ? t('tendance du moment', 'trending now') : reason(c.f))))].slice(0, 2);
+    if (why.length < 2 && tr && !why.includes(t('tendance du moment', 'trending now'))) why.push(t('tendance du moment', 'trending now'));
+    if (why.length < 2 && fit) why.push(t('dans ton budget', 'within your budget'));
     return { item: x, fs, score, why };
   });
   const out: Ranked<T>[] = [];
@@ -146,7 +151,7 @@ export function rank<T>(items: T[], fsOf: (x: T) => string[], priceOf: (x: T) =>
       if (v > bv) { bv = v; bi = i; }
     });
     const c = rest[bi];
-    out.push({ item: c.item, score: c.score, discovery: true, why: ['découverte : pour mieux te connaître'] });
+    out.push({ item: c.item, score: c.score, discovery: true, why: [t('découverte : pour mieux te connaître', 'discovery: to get to know you better')] });
   }
   return out;
 }
@@ -156,18 +161,19 @@ export function pretty(f: string) {
   const g = group(f), l = label(f);
   const voc = g === 'matiere' ? MATERIALS : g === 'couleur' ? COLORS : g === 'style' ? STYLES : null;
   const hit = voc?.find((v) => norm(v) === l);
-  if (hit) return hit;
+  if (hit) return tw(hit);
+  if (g === 'prix') { const band = ['moins de 30 €', '30 à 60 €', '60 à 100 €', 'plus de 100 €'].find((b) => norm(b) === l); if (band) return tw(band); }
   return g === 'marque' ? l.replace(/\b\w/g, (c) => c.toUpperCase()) : l;
 }
 
 function reason(f: string) {
   const g = group(f), l = pretty(f);
-  if (g === 'marque') return `tu aimes ${l}`;
-  if (g === 'matiere') return `matière que tu aimes : ${l}`;
-  if (g === 'couleur') return `ta couleur : ${l}`;
-  if (g === 'style') return `ton style : ${l}`;
-  if (g === 'prix') return `ta gamme de prix`;
-  return `tu aimes ce type de pièce`;
+  if (g === 'marque') return t(`tu aimes ${l}`, `you like ${l}`);
+  if (g === 'matiere') return t(`matière que tu aimes : ${l}`, `a material you like: ${l}`);
+  if (g === 'couleur') return t(`ta couleur : ${l}`, `your colour: ${l}`);
+  if (g === 'style') return t(`ton style : ${l}`, `your style: ${l}`);
+  if (g === 'prix') return t('ta gamme de prix', 'your price range');
+  return t('tu aimes ce type de pièce', 'you like this kind of piece');
 }
 
 /** Strongest likes and dislikes, for the "Mon second cerveau" panel and the weekly search. */
