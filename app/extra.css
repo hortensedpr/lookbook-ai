@@ -61,3 +61,15 @@
 .brain .chip { min-height: 0; font: inherit; font-size: 13px; font-weight: 700; padding: 5px 12px; border-radius: 99px; border: 1px solid rgba(80,30,60,.18); background: rgba(255,255,255,.75); color: var(--ink); cursor: pointer; }
 .brain .chip.chip-yes { background: var(--mint); color: var(--mintink); border-color: transparent; }
 .brain .chip.chip-no { background: #2b2340; color: #fff3f7; border-color: transparent; text-decoration: none; opacity: 1; }
+
+/* Links from Pinterest / TikTok */
+.linkbar { display: flex; gap: 8px; margin-top: 12px; }
+.linkbar input { flex: 1; min-width: 0; min-height: 46px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card); padding: 8px 12px; font: inherit; }
+.pin { position: relative; }
+.pin .src { position: absolute; top: 10px; left: 10px; font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 99px; background: #2b2340; color: #fff3f7; text-decoration: none; }
+.pin .src.pinterest { background: #c8232c; }
+.pinbox { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; background: var(--card); border-radius: 22px; padding: 12px 16px; margin-bottom: 14px; }
+.pinbox .btn { display: inline-block; text-decoration: none; font-weight: 800; padding: 8px 14px; border-radius: 99px; background: var(--lav); color: var(--ink); }
+.ab { background: rgba(255,255,255,.55); border-radius: 18px; padding: 12px 14px; }
+.abbar { height: 10px; border-radius: 99px; background: var(--lav); overflow: hidden; }
+.abbar i { display: block; height: 100%; background: var(--deep); }

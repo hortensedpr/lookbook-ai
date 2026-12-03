@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Item, Pick, Pin, Profile, State } from '@/lib/store';
 import Quiz from './quiz';
-import { AGES, decay, nevers, pretty, EMPTY_TASTE, feats, group, label, learn, MATERIALS, prior, rank, summary, type Gesture, type Taste } from '@/lib/taste';
+import { AB, AGES, decay, EMPTY_AB, interleave, nevers, pretty, signTest, EMPTY_TASTE, feats, group, label, learn, MATERIALS, prior, rank, summary, type Gesture, type Taste } from '@/lib/taste';
 
 const CATS = ['Vêtements', 'Chaussures', 'Beauté', 'Cheveux', 'Accessoires', 'Sport', 'Autre'];
 const PRIO: Record<number, string> = { 1: 'Indispensable', 2: 'Envie', 3: 'Un jour' };
@@ -148,6 +148,18 @@ function App() {
     window.addEventListener('paste', h); return () => window.removeEventListener('paste', h);
   });
 
+  // A link shared from another app (Android Share menu), or the return from Pinterest
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  useEffect(() => {
+    if (!s) return;
+    let shared: string | null = null;
+    try { shared = sessionStorage.getItem('lookbook-share'); sessionStorage.removeItem('lookbook-share'); } catch {}
+    if (shared) { setTab('inspi'); addLink(shared); }
+    const q = new URLSearchParams(location.search).get('pinterest');
+    if (q) { setTab('inspi'); say(q === 'ok' ? 'Pinterest est connecté ✿' : "La connexion à Pinterest n'a pas abouti."); history.replaceState(null, '', '/'); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!s]);
+
   if (!s || !money) return <div className="gate"><Flower size={48} /></div>;
 
   async function addPins(files: File[]) {
@@ -161,6 +173,23 @@ function App() {
       } catch { say("Une image n'a pas pu être ajoutée."); }
       setUploading((n) => n - 1);
     }
+  }
+  async function addLink(url: string) {
+    setUploading((n) => n + 1);
+    try {
+      const r = await fetch('/api/link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { say(d.error || "Ce lien n'a pas pu être ajouté."); return; }
+      const pin: Pin = { id: nid(), imgId: d.imgId, at: Date.now(), analysis: null, source: d.source, link: d.link, title: d.title || null };
+      update((x) => ({ ...x, pins: [pin, ...x.pins] }));
+      say(d.source === 'tiktok' ? 'Vidéo TikTok ajoutée ✿' : 'Épingle ajoutée ✿');
+      scan(pin);
+    } finally { setUploading((n) => n - 1); }
+  }
+  function addImported(list: { imgId: string; link: string; title: string }[]) {
+    const pins: Pin[] = list.map((x, i) => ({ id: nid(), imgId: x.imgId, at: Date.now() - i, analysis: null, source: 'pinterest', link: x.link, title: x.title || null }));
+    update((x) => ({ ...x, pins: [...pins, ...x.pins] }));
+    say(pins.length ? `${pins.length} épingle${pins.length > 1 ? 's' : ''} importée${pins.length > 1 ? 's' : ''} ✿ Touche « Repérer les pièces » sur celles qui t'intéressent.` : 'Rien de nouveau dans ce tableau.');
   }
   async function scan(p: Pin) {
     setScanning((x) => new Set(x).add(p.id));
@@ -189,6 +218,13 @@ function App() {
   });
   const setTaste = (fn: (t: Taste) => Taste) => update((d) => ({ ...d, taste: fn(decay(d.taste || EMPTY_TASTE)) }));
   const pickFeats = (p: Pick) => feats(p.tags, p.cat, p.price);
+  /** Interleaving test: credit the ranking that brought this piece. */
+  const recordAb = (team: 'a' | 'b', win: boolean) => update((d) => {
+    const ab = d.ab || { ...EMPTY_AB, since: Date.now() };
+    const t = { ...ab[team], [win ? 'win' : 'loss']: ab[team][win ? 'win' : 'loss'] + 1 };
+    return { ...d, ab: { ...ab, since: ab.since || Date.now(), [team]: t } };
+  });
+  const setAb = (fn: (ab: AB) => AB) => update((d) => ({ ...d, ab: fn(d.ab || { ...EMPTY_AB, since: Date.now() }) }));
   const takePick = (p: Pick) => {
     teach(pickFeats(p), 'wish');
     addItem({ name: p.name, cat: p.cat, price: p.price, url: p.url, query: p.query, imgUrl: p.img || null, tags: p.tags || null });
@@ -258,7 +294,7 @@ function App() {
 
       <main className="wrap">
         {tab === 'toi' && <ForYou s={s} left={money.left} busy={vBusy} onRun={veille} onTake={takePick} onDismiss={dismissPick} onLove={lovePick} onQuiz={setQuiz} say={say}
-          onTeach={teach} onTaste={setTaste} />}
+          onTeach={teach} onTaste={setTaste} onAb={recordAb} onSetAb={setAb} />}
         {tab === 'wish' && (
           <Wish s={s} left={money.left} onCheck={checkNow} onSeenDrop={(i) => update((d) => ({ ...d, items: d.items.map((x) => (x.id === i.id ? { ...x, drop: null } : x)) }))} cat={cat} setCat={setCat} sort={sort} setSort={setSort} showDone={showDone} setShowDone={setShowDone}
             onNew={() => setEdit({ id: '', name: '', cat: 'Vêtements', price: 0, prio: 2, at: 0 })} onEdit={setEdit} onBuy={setBuy}
@@ -266,7 +302,7 @@ function App() {
             onDel={(i) => update((d) => ({ ...d, items: d.items.filter((x) => x.id !== i.id) }))} />
         )}
         {tab === 'inspi' && (
-          <Inspi s={s} uploading={uploading} scanning={scanning} onFiles={addPins} onScan={scan}
+          <Inspi s={s} uploading={uploading} scanning={scanning} onFiles={addPins} onScan={scan} onLink={addLink} onImported={addImported} say={say}
             onTake={(p, k) => { const x = p.analysis!.pieces[k]; addItem({ name: x.name, cat: x.cat, price: x.vinted || x.neuf, query: x.query, imgId: p.imgId }); say(`${x.name} ajouté à ta wishlist`); }}
             onDel={(p) => update((d) => ({ ...d, pins: d.pins.filter((x) => x.id !== p.id) }))} />
         )}
@@ -306,10 +342,11 @@ function App() {
 const seeded = (seed: number) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 const REASONS: [string, string][] = [['marque', 'La marque'], ['matiere', 'La matière'], ['couleur', 'La couleur'], ['style', 'Le style'], ['prix', 'Le prix']];
 
-function ForYou({ s, left, busy, onRun, onTake, onDismiss, onLove, onQuiz, say, onTeach, onTaste }: {
+function ForYou({ s, left, busy, onRun, onTake, onDismiss, onLove, onQuiz, say, onTeach, onTaste, onAb, onSetAb }: {
   s: State; left: number; busy: boolean; onRun: () => void; onTake: (p: Pick) => void; onDismiss: (p: Pick) => void;
   onLove: (p: Pick) => void; onQuiz: (m: 'full' | 'infos') => void; say: (t: string) => void;
   onTeach: (fs: string[], g: Gesture) => void; onTaste: (fn: (t: Taste) => Taste) => void;
+  onAb: (team: 'a' | 'b', win: boolean) => void; onSetAb: (fn: (ab: AB) => AB) => void;
 }) {
   const r = s.recos;
   const taste = useMemo(() => decay(s.taste || EMPTY_TASTE), [s.taste]);
@@ -317,9 +354,26 @@ function ForYou({ s, left, busy, onRun, onTake, onDismiss, onLove, onQuiz, say, 
   const pr = useMemo(() => prior(s.profile, taste, trends), [s.profile, taste, trends]);
   const fsOf = (p: Pick) => feats(p.tags, p.cat, p.price);
   // Ranked again after every gesture: 4 best matches + 1 discovery, with style variety.
-  const ranked = useMemo(() => (r ? rank(r.picks, fsOf, (p) => p.price, { pr, taste, trends, left, rnd: seeded(r.at + taste.n) }) : []),
+  const ab = s.ab || EMPTY_AB;
+  const ranked = useMemo(() => {
+    if (!r) return [];
+    const rnd = seeded(r.at + taste.n);
+    const base = rank(r.picks, fsOf, (p) => p.price, { pr, taste, trends, left, rnd });
+    if (!ab.on) return base.map((x) => ({ ...x, team: null as 'a' | 'b' | null }));
+    // Interleaving: the old ranking (quiz only, no memory, no trends) and the new one each fill half of the
+    // sure slots; the discovery stays apart. Gestures credit the ranking that brought the piece.
+    const disc = base.find((x) => x.discovery);
+    const all = r.picks.length;
+    const t0 = { ...EMPTY_TASTE, fixed: taste.fixed };
+    const listA = rank(r.picks, fsOf, (p) => p.price, { pr: prior(s.profile, t0, []), taste: t0, trends: [], left, show: all, rnd }).map((x) => x.item);
+    const fullB = rank(r.picks, fsOf, (p) => p.price, { pr, taste, trends, left, show: all, rnd });
+    const why = new Map(fullB.map((x) => [x.item.id, x.why]));
+    const notDisc = (l: Pick[]) => l.filter((p) => p.id !== disc?.item.id);
+    const mixed = interleave(notDisc(listA), notDisc(fullB.map((x) => x.item)), disc ? 4 : 5, (p) => p.id, rnd)
+      .map(({ item, team }) => ({ item, team: team as 'a' | 'b' | null, score: 0, discovery: false, why: why.get(item.id) || [] }));
+    return disc ? [...mixed, { ...disc, team: null }] : mixed;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [r, pr, taste, left]);
+  }, [r, pr, taste, left, ab.on]);
   const reserve = r ? r.picks.filter((p) => !fsOf(p).some((f) => nevers(taste).has(f))).length - ranked.length : 0;
   const [refus, setRefus] = useState<{ name: string; fs: string[] } | null>(null);
   useEffect(() => { if (!refus) return; const t = setTimeout(() => setRefus(null), 9000); return () => clearTimeout(t); }, [refus]);
@@ -337,7 +391,7 @@ function ForYou({ s, left, busy, onRun, onTake, onDismiss, onLove, onQuiz, say, 
         <button className="pri" onClick={onRun} disabled={busy || empty}>{busy ? 'Je cherche…' : 'Recommande-moi'}</button>
       </div>
       <StyleCard p={s.profile} onQuiz={onQuiz} />
-      <Brain s={s} pr={pr} taste={taste} onTaste={onTaste} say={say} />
+      <Brain s={s} pr={pr} taste={taste} onTaste={onTaste} say={say} ab={ab} onSetAb={onSetAb} />
       {busy && <div className="loading"><div className="dots"><i /><i /><i /></div><div>Je regarde tes inspis et je fouille les boutiques. Ça prend en général une à deux minutes.</div></div>}
       {empty ? (
         <div className="empty"><Flower size={40} /><p><b>Je ne te connais pas encore assez.</b></p><p className="muted">Fais le quiz de style juste au-dessus, ou ajoute des captures dans Inspis, puis demande-moi une sélection.</p></div>
@@ -357,7 +411,7 @@ function ForYou({ s, left, busy, onRun, onTake, onDismiss, onLove, onQuiz, say, 
           )}
           {ranked.length ? (
             <div className="grid">
-              {ranked.map(({ item: p, discovery, why }) => (
+              {ranked.map(({ item: p, discovery, why, team }) => (
                 <article className={`card reco ${s.loved.includes(p.name) ? 'loved' : ''} ${discovery ? 'disc' : ''}`} key={p.id}>
                   {discovery && <span className="badge-disc">Découverte</span>}
                   {safeUrl(p.img || '') && <div className="ph"><img src={safeUrl(p.img || '')} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = 'none'; }} /></div>}
@@ -371,9 +425,9 @@ function ForYou({ s, left, busy, onRun, onTake, onDismiss, onLove, onQuiz, say, 
                     <div className="acts">
                       {safeUrl(p.url) && <a href={safeUrl(p.url)} target="_blank" rel="noopener noreferrer" onClick={() => onTeach(fsOf(p), 'click')}>Voir</a>}
                       <a href={vintedUrl(p.query, p.price)} target="_blank" rel="noopener noreferrer">Sur Vinted</a>
-                      <button className={s.loved.includes(p.name) ? 'pri' : 'lav'} aria-pressed={s.loved.includes(p.name)} onClick={() => onLove(p)}>{s.loved.includes(p.name) ? '♥ Adoré' : "♡ J'adore"}</button>
-                      <button onClick={() => onTake(p)}>+ Wishlist</button>
-                      <button className="ghost" onClick={() => { onDismiss(p); if (p.tags) setRefus({ name: p.name, fs: fsOf(p) }); }}>Pas pour moi</button>
+                      <button className={s.loved.includes(p.name) ? 'pri' : 'lav'} aria-pressed={s.loved.includes(p.name)} onClick={() => { if (team && !s.loved.includes(p.name)) onAb(team, true); onLove(p); }}>{s.loved.includes(p.name) ? '♥ Adoré' : "♡ J'adore"}</button>
+                      <button onClick={() => { if (team) onAb(team, true); onTake(p); }}>+ Wishlist</button>
+                      <button className="ghost" onClick={() => { if (team) onAb(team, false); onDismiss(p); if (p.tags) setRefus({ name: p.name, fs: fsOf(p) }); }}>Pas pour moi</button>
                     </div>
                   </div>
                 </article>
@@ -389,8 +443,32 @@ function ForYou({ s, left, busy, onRun, onTake, onDismiss, onLove, onQuiz, say, 
   );
 }
 
+/* ---------- Test par entrelacement ---------- */
+const AB_TARGET = 200;
+function AbPanel({ ab, onSetAb }: { ab: AB; onSetAb: (fn: (ab: AB) => AB) => void }) {
+  const wa = ab.a.win, wb = ab.b.win, n = wa + wb;
+  const p = signTest(wb, wa);
+  const share = n ? Math.round((wb / n) * 100) : 0;
+  const verdict = n < 30 ? `Encore ${30 - n} choix avant une première lecture.`
+    : p < 0.05 ? (wb > wa ? `La nouvelle version gagne : ${share} % de tes choix (p = ${p.toFixed(3).replace('.', ',')}).` : `L'ancienne version gagne : ${100 - share} % de tes choix (p = ${p.toFixed(3).replace('.', ',')}).`)
+    : `Pas encore de différence nette (${share} % pour la nouvelle, p = ${p.toFixed(2).replace('.', ',')}).`;
+  return (
+    <div className="brain-row ab">
+      <b className="small">Test en cours : ancienne ou nouvelle façon de choisir ?</b>
+      <p className="small" style={{ margin: 0 }}>Ta sélection mélange, sans te le dire, des pièces choisies par l&apos;ancienne méthode (ton quiz seul) et par ta mémoire de goût. Chaque J&apos;adore ou ajout compte pour celle qui a proposé la pièce.</p>
+      <div className="abbar" role="img" aria-label={`Nouvelle version ${wb} choix, ancienne ${wa}`}><i style={{ width: `${n ? (wb / n) * 100 : 50}%` }} /></div>
+      <p className="small" style={{ margin: 0 }}><b>Nouvelle : {wb}</b> choix · <b>Ancienne : {wa}</b> choix · refus {ab.b.loss} / {ab.a.loss} · {n} sur ~{AB_TARGET} pour trancher</p>
+      <p className="small" style={{ margin: 0 }}>{verdict}</p>
+      <div className="acts">
+        <button className="ghost" onClick={() => onSetAb((x) => ({ ...x, on: !x.on }))}>{ab.on ? 'Mettre le test en pause' : 'Reprendre le test'}</button>
+        {n > 0 && <button className="ghost" onClick={() => onSetAb((x) => ({ ...EMPTY_AB, on: x.on, since: Date.now() }))}>Remettre à zéro</button>}
+      </div>
+    </div>
+  );
+}
+
 /* ---------- Mon second cerveau ---------- */
-function Brain({ s, pr, taste, onTaste, say }: { s: State; pr: Record<string, number>; taste: Taste; onTaste: (fn: (t: Taste) => Taste) => void; say: (t: string) => void }) {
+function Brain({ s, pr, taste, onTaste, say, ab, onSetAb }: { s: State; pr: Record<string, number>; taste: Taste; onTaste: (fn: (t: Taste) => Taste) => void; say: (t: string) => void; ab: AB; onSetAb: (fn: (ab: AB) => AB) => void }) {
   const [armed, setArmed] = useState(false);
   const { likes, dislikes } = summary(pr, taste, 8);
   // "Forget": the tag goes back to neutral (its explicit choice removed, its learnt weight cancelled).
@@ -430,6 +508,7 @@ function Brain({ s, pr, taste, onTaste, say }: { s: State; pr: Record<string, nu
         <label className="small check"><input type="checkbox" checked={taste.gen} disabled={!taste.age} onChange={(e) => onTaste((t) => ({ ...t, gen: e.target.checked }))} /> Partir des tendances de ma génération</label>
         <p className="small muted">Ton âge n&apos;est jamais deviné. Tes données ne sont ni partagées ni revendues.</p>
       </div>
+      <AbPanel ab={ab} onSetAb={onSetAb} />
       <div className="acts">
         <button onClick={exportData}>Exporter mes données</button>
         <button className={armed ? 'pri' : 'ghost'} onClick={() => {
@@ -576,10 +655,41 @@ function Wish(p: {
 }
 
 /* ---------- Inspis ---------- */
-function Inspi({ s, uploading, scanning, onFiles, onScan, onTake, onDel }: {
+/** Optional: import a Pinterest board. Hidden until the Pinterest app keys are set in Vercel. */
+function PinterestBoards({ onImported, say }: { onImported: (l: { imgId: string; link: string; title: string }[]) => void; say: (t: string) => void }) {
+  const [st, setSt] = useState<{ configured: boolean; connected: boolean } | null>(null);
+  const [list, setList] = useState<{ id: string; name: string; count: number | null }[] | null>(null);
+  const [busy, setBusy] = useState('');
+  useEffect(() => { fetch('/api/pinterest').then((r) => (r.ok ? r.json() : null)).then(setSt).catch(() => setSt(null)); }, []);
+  if (!st?.configured) return null;
+  if (!st.connected) return (
+    <div className="pinbox"><span className="small"><b>Pinterest</b> : importe directement tes tableaux.</span>
+      <a className="btn lav" href="/api/pinterest/login">Connecter Pinterest</a></div>
+  );
+  async function load() {
+    setBusy('list'); const r = await fetch('/api/pinterest/boards'); const d = await r.json().catch(() => ({})); setBusy('');
+    if (!r.ok) { say(d.error || 'Pinterest ne répond pas.'); return; } setList(d.boards);
+  }
+  async function take(id: string) {
+    setBusy(id); const r = await fetch('/api/pinterest/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ boardId: id }) });
+    const d = await r.json().catch(() => ({})); setBusy('');
+    if (!r.ok) { say(d.error || "L'import a échoué."); return; } onImported(d.pins);
+  }
+  return (
+    <div className="pinbox">
+      <span className="small"><b>Pinterest connecté.</b> Choisis un tableau : j&apos;importe ses 12 dernières épingles.</span>
+      {list ? <div className="tags">{list.map((b) => <button key={b.id} className="lav" disabled={!!busy} onClick={() => take(b.id)}>{busy === b.id ? '…' : b.name}</button>)}</div>
+        : <button className="lav" disabled={!!busy} onClick={load}>{busy ? '…' : 'Voir mes tableaux'}</button>}
+      <button className="ghost small" onClick={async () => { await fetch('/api/pinterest', { method: 'DELETE' }); setSt({ ...st, connected: false }); setList(null); say('Pinterest déconnecté.'); }}>Déconnecter</button>
+    </div>
+  );
+}
+
+function Inspi({ s, uploading, scanning, onFiles, onScan, onTake, onDel, onLink, onImported, say }: {
   s: State; uploading: number; scanning: Set<string>; onFiles: (f: File[]) => void; onScan: (p: Pin) => void; onTake: (p: Pin, k: number) => void; onDel: (p: Pin) => void;
+  onLink: (url: string) => void; onImported: (l: { imgId: string; link: string; title: string }[]) => void; say: (t: string) => void;
 }) {
-  const [over, setOver] = useState(false); const [armed, setArmed] = useState('');
+  const [over, setOver] = useState(false); const [armed, setArmed] = useState(''); const [link, setLink] = useState('');
   return (
     <>
       <div className="head"><h2>Mes inspis</h2></div>
@@ -591,12 +701,20 @@ function Inspi({ s, uploading, scanning, onFiles, onScan, onTake, onDel }: {
         <div className="small muted">Touche ici pour choisir des photos, glisse-les, ou colle-les (⌘V). Elles servent aussi à ta sélection de la semaine.</div>
         <input type="file" accept="image/*" multiple onChange={(e) => { onFiles([...(e.target.files || [])]); e.target.value = ''; }} />
       </label>
+      <form className="linkbar" onSubmit={(e) => { e.preventDefault(); if (link.trim()) { onLink(link.trim()); setLink(''); } }}>
+        <input type="url" inputMode="url" placeholder="Colle un lien Pinterest ou TikTok" value={link} onChange={(e) => setLink(e.target.value)} aria-label="Lien Pinterest ou TikTok" />
+        <button className="pri" disabled={!link.trim()}>Ajouter</button>
+      </form>
+      <p className="small muted" style={{ margin: '6px 0 14px' }}>Sur Android, tu peux aussi partager directement depuis Pinterest ou TikTok vers Lookbook (appli installée sur l&apos;écran d&apos;accueil).</p>
+      <PinterestBoards onImported={onImported} say={say} />
       {s.pins.length ? (
         <div className="board">
           {[...s.pins].sort((a, b) => b.at - a.at).map((p) => (
             <figure className="pin" key={p.id}>
               <img src={img(p.imgId)} alt="Inspiration" loading="lazy" />
+              {p.source && safeUrl(p.link || '') && <a className={`src ${p.source}`} href={safeUrl(p.link || '')} target="_blank" rel="noopener noreferrer">{p.source === 'tiktok' ? 'TikTok' : 'Pinterest'}</a>}
               <div className="cb">
+                {p.title && <div className="small muted">{p.title}</div>}
                 {p.analysis && <>
                   {p.analysis.style && <div className="style">{p.analysis.style}</div>}
                   {p.analysis.pieces.map((x, k) => (

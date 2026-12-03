@@ -149,6 +149,14 @@ export function installDemo() {
         if (body?.kind === 'brands') return json({ brands: MORE_BRANDS });
         return json({ resume: profile.resume, keywords: profile.keywords, colors: profile.colors, avoid: profile.avoid });
       }
+      case '/api/link': {
+        await wait(900);
+        const u = String(body?.url || '');
+        const source = /tiktok\.com/i.test(u) ? 'tiktok' : /pinterest\.|pin\.it/i.test(u) ? 'pinterest' : null;
+        if (!source) return json({ error: 'Seuls les liens Pinterest et TikTok sont acceptés.' }, 400);
+        return json({ imgId: D(source === 'tiktok' ? 'inspi-2' : 'inspi-3'), source, link: u, title: 'Inspiration de démonstration' });
+      }
+      case '/api/pinterest': return json({ configured: false, connected: false });
       case '/api/push': return json({ error: 'Désactivé dans la démo.' }, 403);
       default: return json({ error: 'Désactivé dans la démo.' }, 403);
     }

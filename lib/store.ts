@@ -1,4 +1,4 @@
-import type { Tags, Taste } from './taste';
+import type { AB, Tags, Taste } from './taste';
 import { get, put } from '@vercel/blob';
 
 export const CATS = ['Vêtements', 'Chaussures', 'Beauté', 'Cheveux', 'Accessoires', 'Sport', 'Autre'] as const;
@@ -19,7 +19,11 @@ export type Profile = {
   resume: string; keywords: string[]; colors: string[]; avoid: string[]; at: number;
 };
 export type Piece = { name: string; cat: string; vinted: number; neuf: number; query: string };
-export type Pin = { id: string; imgId: string; at: number; analysis?: { style: string; pieces: Piece[] } | null };
+export type Pin = {
+  id: string; imgId: string; at: number; analysis?: { style: string; pieces: Piece[] } | null;
+  /** Where it came from, when added from a link or a Pinterest board. */
+  source?: 'tiktok' | 'pinterest' | null; link?: string | null; title?: string | null;
+};
 export type Pick = { id: string; name: string; shop: string; price: number; url: string; why: string; cat: string; query: string; img?: string | null; tags?: Tags | null };
 export type Recos = { at: number; resume: string; picks: Pick[]; auto?: boolean };
 export type State = {
@@ -29,6 +33,8 @@ export type State = {
   taste?: Taste | null;
   /** Trending tags for her age bracket, written by the weekly search. */
   trends?: { at: number; tags: string[] } | null;
+  /** Interleaving test results (client-owned). */
+  ab?: AB | null;
 };
 
 const EMPTY: State = { budget: 150, items: [], pins: [], dismissed: [], loved: [], recos: null, lastVeille: 0, profile: null };

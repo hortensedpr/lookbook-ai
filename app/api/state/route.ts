@@ -33,6 +33,7 @@ export async function PUT(req: Request) {
     profile: body.profile === undefined ? cur.profile : body.profile,
     recos: body.recos === undefined ? cur.recos : body.recos,
     taste: body.taste === undefined ? cur.taste : body.taste,
+    ab: body.ab === undefined ? cur.ab : body.ab,
   };
   await saveState(next);
   return Response.json({ ok: true });

@@ -182,3 +182,31 @@ export function summary(pr: Record<string, number>, t: Taste, k = 8) {
 
 /** Normalise a "group:value" key written by the AI (accents, case). */
 export const normFeat = (f: string) => `${group(f)}:${norm(label(f))}`;
+
+/* ---------- Interleaving test (team-draft): old ranking (quiz only) vs taste memory ---------- */
+export type AB = { on: boolean; a: { win: number; loss: number }; b: { win: number; loss: number }; since: number };
+export const EMPTY_AB: AB = { on: true, a: { win: 0, loss: 0 }, b: { win: 0, loss: 0 }, since: 0 };
+
+/** Merges two rankings fairly: each round, the team with fewer picks (coin flip on a tie) adds its best unused item. */
+export function interleave<T>(listA: T[], listB: T[], k: number, keyOf: (x: T) => string, rnd: () => number) {
+  const out: { item: T; team: 'a' | 'b' }[] = []; const used = new Set<string>();
+  let na = 0, nb = 0;
+  while (out.length < k) {
+    const aFirst = na < nb || (na === nb && rnd() < 0.5);
+    const from = aFirst ? listA : listB;
+    const next = from.find((x) => !used.has(keyOf(x))) ?? (aFirst ? listB : listA).find((x) => !used.has(keyOf(x)));
+    if (next === undefined) break;
+    used.add(keyOf(next)); out.push({ item: next, team: aFirst ? 'a' : 'b' });
+    if (aFirst) na++; else nb++;
+  }
+  return out;
+}
+
+/** Exact two-sided sign test: are "new" wins more frequent than "old" wins than chance would give? */
+export function signTest(winsB: number, winsA: number) {
+  const n = winsA + winsB; if (!n) return 1;
+  const k = Math.min(winsA, winsB);
+  let p = 0, c = 1; // C(n, 0)
+  for (let i = 0; i <= k; i++) { p += c; c = (c * (n - i)) / (i + 1); }
+  return Math.min(1, 2 * p * 0.5 ** n);
+}

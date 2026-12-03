@@ -34,5 +34,15 @@ Une appli perso de « personal shopper » : wishlist glow-up, budget mensuel, mo
 | `AI_GATEWAY_QUICK_MODEL` | Modèle du quiz (par défaut `anthropic/claude-haiku-5.5`) |
 | `AI_GATEWAY_IMAGE_MODEL` | Modèle d'image (par défaut `bfl/flux-3-image-klein`) |
 | `CRON_SECRET` | Optionnel, protège les routes de cron |
+| `PINTEREST_APP_ID` / `PINTEREST_APP_SECRET` | Optionnels : activent l'import de tableaux Pinterest (lecture seule) |
+
+### Connecter Pinterest (facultatif)
+
+1. Créer une appli sur [developers.pinterest.com](https://developers.pinterest.com/), avec les droits `boards:read` et `pins:read`.
+2. Déclarer l'adresse de retour `https://lookbook-ai-app.vercel.app/api/pinterest/callback`.
+3. Demander l'accès standard (une vidéo de la démo `/demo` suffit à montrer l'usage).
+4. Ajouter `PINTEREST_APP_ID` et `PINTEREST_APP_SECRET` dans Vercel, puis redéployer. Le bouton « Connecter Pinterest » apparaît dans Inspis.
+
+Sans ces clés, on ajoute ses inspirations par capture, par lien Pinterest ou TikTok collé, ou par le menu Partager (Android).
 
 Sur Vercel, l'authentification à AI Gateway passe par OIDC : aucune clé à configurer.
