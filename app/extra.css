@@ -1,0 +1,42 @@
+/* profil, j'adore, alertes */
+.profile p, .quiz-invite p { margin: 8px 0 0; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.card.loved { border-color: var(--deep); }
+.dropb { min-height: 32px; font-size: 13px; padding: 0 12px; background: var(--mint); color: var(--mintink); align-self: flex-start; }
+.notifs { margin-top: 22px; }
+.notifs p { margin: 8px 0 12px; }
+
+/* quiz */
+.quiz { position: fixed; inset: 0; z-index: 40; background: var(--bg); overflow-y: auto; padding: max(16px, env(safe-area-inset-top)) 0 calc(24px + var(--safe-b)); }
+.quiz-in { max-width: 760px; margin: 0 auto; padding: 0 16px; display: grid; gap: 12px; }
+.quiz h2 { margin-top: 6px; }
+.quiz p { margin: 0; }
+.steps { display: flex; gap: 4px; }
+.steps i { flex: 1; height: 6px; border-radius: 9px; background: var(--lav); }
+.steps i.on { background: var(--deep); }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; animation: pop .35s ease-out; }
+.tiles.looks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 520px) { .tiles.looks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+.tile { position: relative; display: flex; flex-direction: column; align-items: stretch; text-align: left; gap: 4px; padding: 8px 8px 10px; border-radius: 22px; background: var(--card); border: 2px solid var(--line); min-height: 0; font-weight: 400; }
+.tile .sw { display: block; aspect-ratio: 1; border-radius: 16px; overflow: hidden; }
+.tiles.looks .tile .sw { aspect-ratio: 3 / 4; }
+.tile .sw img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tile .tl { font-weight: 800; font-size: 14px; line-height: 1.2; }
+.tile .td { font-size: 12px; color: var(--soft); line-height: 1.25; }
+.tile.like { border-color: var(--deep); background: var(--rose); }
+.tile.no { opacity: .45; }
+.tile .badge { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--deep); color: #fff; font-size: 15px; }
+.tile.no .badge { background: var(--ink); }
+.bchips { display: flex; flex-wrap: wrap; gap: 8px; animation: pop .35s ease-out; }
+.chip { min-height: 42px; background: var(--card); border: 2px solid var(--line); font-weight: 700; }
+.chip.like { background: var(--rose); border-color: var(--deep); color: var(--deep); }
+.chip.no { opacity: .45; text-decoration: line-through; }
+.quiz form { display: grid; gap: 12px; }
+.quiz input { min-height: 46px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card); padding: 8px 12px; font-weight: 400; width: 100%; }
+.g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.g2b { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 44px; gap: 8px; margin: 6px 0; }
+.g2b button { padding: 0; }
+.lbl { font-size: 14px; font-weight: 800; }
+.quiz-foot { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; }
+@media (prefers-reduced-motion: reduce) { .tiles, .bchips { animation: none; } }
