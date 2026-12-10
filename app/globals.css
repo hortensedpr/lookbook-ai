@@ -4,10 +4,11 @@
   --bg: light-dark(#fff3f7, #1d1320);
   --card: light-dark(#ffffff, #2a1b2e);
   --ink: light-dark(#4b2242, #fbe8f1);
-  --soft: light-dark(#97728c, #c6a6bd);
+  --soft: light-dark(#86627c, #c6a6bd);
   --rose: light-dark(#ffd3e2, #4d2440);
   --rose2: light-dark(#f7a8c4, #8a3d67);
-  --deep: light-dark(#d64f83, #ff8fb6);
+  --deep: light-dark(#c2416f, #ff8fb6);
+  --deep-ink: light-dark(#a8325f, #ffb3cd); /* texte rose sur fond rose : contraste AA */
   --lav: light-dark(#e6defc, #352a52);
   --lav2: light-dark(#8b77e0, #b7a6ff);
   --mint: light-dark(#d7f4e4, #1f3d31);
@@ -68,7 +69,7 @@ a { color: var(--deep); }
 }
 .nav button { flex: 1; background: transparent; padding: 0 6px; font-size: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-height: 52px; line-height: 1.1; }
 .nav button svg { width: 22px; height: 22px; }
-.nav button[aria-current='page'] { background: var(--rose); color: var(--deep); }
+.nav button[aria-current='page'] { background: var(--rose); color: var(--deep-ink); }
 
 /* sections */
 main { padding: 8px 0 24px; }
@@ -93,7 +94,7 @@ select { min-height: 40px; border-radius: 999px; border: 1.5px solid var(--line)
 .pill.p1 { background: var(--deep); color: #fff; }
 .fit { font-size: 13px; font-weight: 800; padding: 3px 10px; border-radius: 99px; align-self: flex-start; }
 .fit.ok { background: var(--mint); color: var(--mintink); }
-.fit.ko { background: var(--rose); color: var(--deep); }
+.fit.ko { background: var(--rose); color: var(--deep-ink); }
 .wait { font-size: 12px; color: var(--soft); }
 .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 8px; }
 .acts a, .acts button { min-height: 36px; font-size: 13px; padding: 0 12px; display: inline-flex; align-items: center; border-radius: 99px; text-decoration: none; font-weight: 800; }
