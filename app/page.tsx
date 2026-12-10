@@ -322,6 +322,7 @@ function App({ lang, onLang }: { lang: Lang; onLang: (l: Lang) => void }) {
             onDel={(p) => update((d) => ({ ...d, pins: d.pins.filter((x) => x.id !== p.id) }))} />
         )}
         {tab === 'bilan' && <Bilan s={s} money={money} />}
+        {tab === 'bilan' && <p style={{ textAlign: 'center', marginTop: 28, fontSize: 14, color: 'var(--soft)' }}><a href="/donnees.html">{t('Données et mentions légales', 'Data and legal notice')}</a></p>}
       </main>
 
       <nav className="nav" aria-label="Sections">
