@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import './extra.css';
+import Script from 'next/script';
 
 export const metadata: Metadata = {
   title: 'Lookbook AI',
@@ -15,7 +16,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <link rel="stylesheet" href="/fonts.css" />
       </head>
-      <body>{children}</body>
+      <body>{children}<Script src="/anim.js" strategy="afterInteractive" data-watch="body" data-items=".card, .panel, .grid > *, .brain-row, .head" data-magnet=".pri" /></body>
     </html>
   );
 }
