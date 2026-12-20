@@ -280,7 +280,7 @@ function App({ lang, onLang }: { lang: Lang; onLang: (l: Lang) => void }) {
           <div className="hello">
             <div>
               <h1>Lookbook AI</h1>
-              <p className="muted">{t('Ta wishlist glow-up, tes inspis et ton budget, au même endroit.', 'Your glow-up wishlist, inspiration and budget, in one place.')}</p>
+              <p className="muted">{t('Ta wishlist, tes inspis et ton budget, au même endroit.', 'Your wishlist, inspiration and budget, in one place.')}</p>
             </div>
             <div className="hello-r"><LangSwitch lang={lang} onLang={(l) => { onLang(l); update((d) => ({ ...d, lang: l })); }} /><Flower size={44} /></div>
           </div>
