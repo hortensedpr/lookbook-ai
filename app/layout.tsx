@@ -16,7 +16,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <link rel="stylesheet" href="/fonts.css" />
       </head>
-      <body>{children}<Script src="/anim.js" strategy="afterInteractive" data-watch="body" data-items=".card, .panel, .grid > *, .brain-row, .head" data-magnet=".pri" /></body>
+      <body>{children}<Script src="/anim.js" strategy="afterInteractive" data-watch="body" data-items=".card, .panel, .grid > *, .brain-row, .head" data-magnet=".pri" /><Script src="/trail.js" strategy="afterInteractive" /><Script src="/fx-kit.js" strategy="afterInteractive" data-root="body" data-split=".top .hello h1" data-tilt=".card" data-cursor=".card" data-cursor-label="Voir" data-accent="#c2416f" /></body>
     </html>
   );
 }
